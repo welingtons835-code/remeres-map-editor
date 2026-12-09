@@ -1,0 +1,44 @@
+name: Build Windows Release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC and Ninja
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Setup vcpkg
+        uses: microsoft/setup-vcpkg@v1
+        with:
+          vcpkg-json-root: .
+
+      - name: Configure CMake
+        run: cmake --preset windows-release
+
+      - name: Build Windows Release
+        run: cmake --build --preset windows-release
+
+      - name: Package executable and data
+        shell: pwsh
+        run: |
+          $packageDir = "rme-windows"
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          Get-ChildItem -Path "build\windows-release" -Filter "*.exe" -Recurse | Copy-Item -Destination $packageDir -Force
+          if (Test-Path "data") { Copy-Item -Path "data" -Destination "$packageDir\data" -Recurse -Force }
+          if (Test-Path "brushes") { Copy-Item -Path "brushes" -Destination "$packageDir\brushes" -Recurse -Force }
+          Compress-Archive -Path "$packageDir\*" -DestinationPath "rme-windows-x64.zip" -Force
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rme-windows-x64
+          path: rme-windows-x64.zip
